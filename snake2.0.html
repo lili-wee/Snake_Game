@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NEON SNAKE - Multi-Fruit Update</title>
+    <style>
+        /* CSS Variables */
+        :root {
+            --bg-color: #050515;
+            --grid-color: rgba(0, 255, 255, 0.05);
+            --neon-cyan: #0ff;
+            --neon-purple: #f0f;
+            --neon-pink: #ff00ff;
+            --neon-yellow: #ff0;
+            --neon-green: #0f0;
+            --neon-orange: #ff8c00;
+            --text-primary: #fff;
+            --ui-glass: rgba(255, 255, 255, 0.05);
+            --ui-border: rgba(255, 255, 255, 0.1);
+        }
+
+        /* Basic Reset */
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Montserrat', 'Avenir', sans-serif; color: var(--text-primary); }
+        body { background-color: var(--bg-color); overflow: hidden; display: flex; justify-content: center; align-items: center; height: 100dvh; user-select: none; touch-action: none; }
+
+        #app-container { display: flex; flex-direction: column; width: 100%; max-width: 900px; height: 100dvh; padding: 10px; gap: 10px; margin: 0 auto; }
+
+        /* UI Panel (Top) */
+        #ui-panel {
+            flex-shrink: 0; width: 100%; height: 80px; display: flex; justify-content: space-between; align-items: center;
+            padding: 0 20px; background: var(--ui-glass); border: 1px solid var(--ui-border); border-radius: 12px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .ui-element { display: flex; flex-direction: column; align-items: flex-start; }
+        .label { font-size: 11px; text-transform: uppercase; letter-spacing: 2px; color: rgba(255, 255, 255, 0.5); margin-bottom: 5px; }
+        .value { font-size: 30px; font-weight: 700; letter-spacing: 1px; text-shadow: 0 0 10px rgba(255, 255, 255, 0.6); line-height: 1; transition: color 0.3s ease; }
+        
+        #timer { color: var(--neon-yellow); text-shadow: 0 0 10px var(--neon-yellow); }
+        #coin-display { color: var(--neon-orange); text-shadow: 0 0 10px var(--neon-orange); }
+
+        /* Power-up Icons */
+        #powerups { display: flex; gap: 10px; }
+        .p-icon { width: 32px; height: 32px; display: flex; justify-content: center; align-items: center; border-radius: 50%; background: rgba(255, 255, 255, 0.05); color: rgba(255, 255, 255, 0.3); font-weight: bold; font-size: 16px; border: 1px solid transparent; transition: all 0.3s ease; }
+        .p-icon.mag.active { color: var(--neon-pink); background: rgba(255, 105, 180, 0.1); border-color: var(--neon-pink); box-shadow: 0 0 15px rgba(255, 105, 180, 0.4); }
+        .p-icon.slow.active { color: var(--neon-cyan); background: rgba(0, 255, 255, 0.1); border-color: var(--neon-cyan); box-shadow: 0 0 15px rgba(0, 255, 255, 0.4); }
+        .p-icon.dopp.active { color: var(--neon-yellow); background: rgba(255, 255, 0, 0.1); border-color: var(--neon-yellow); box-shadow: 0 0 15px rgba(255, 255, 0, 0.4); }
+        .p-icon.shie.active { color: var(--neon-green); background: rgba(0, 255, 0, 0.1); border-color: var(--neon-green); box-shadow: 0 0 15px rgba(0, 255, 0, 0.4); }
+
+        /* Game Area Center */
+        #game-center { flex-grow: 1; display: flex; justify-content: center; align-items: center; width: 100%; min-height: 0; }
+        #canvas-wrapper { position: relative; width: 100%; max-height: 100%; aspect-ratio: 3 / 2; border-radius: 15px; box-shadow: 0 0 20px rgba(0, 255, 255, 0.1); overflow: hidden; }
+        
+        canvas { display: block; width: 100%; height: 100%; background-color: #08081a; border: 2px solid var(--ui-border); border-radius: 15px; background-image: linear-gradient(0deg, transparent 24%, var(--grid-color) 25%, var(--grid-color) 26%, transparent 27%, transparent 74%, var(--grid-color) 75%, var(--grid-color) 76%, transparent 77%, transparent), linear-gradient(90deg, transparent 24%, var(--grid-color) 25%, var(--grid-color) 26%, transparent 27%, transparent 74%, var(--grid-color) 75%, var(--grid-color) 76%, transparent 77%, transparent); background-size: calc(100% / 45) calc(100% / 30); }
+
+        /* Screens */
+        .overlay-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; background-color: rgba(5, 5, 21, 0.9); backdrop-filter: blur(5px); z-index: 10; transition: opacity 0.3s; }
+        
+        #start-screen h1 { font-size: clamp(40px, 8vw, 72px); letter-spacing: 8px; color: var(--neon-cyan); text-shadow: 0 0 20px var(--neon-cyan), 0 0 40px rgba(0, 255, 255, 0.4); margin-bottom: 5px; animation: neonPulse 2s infinite ease-in-out; text-align: center; }
+        #start-screen h2 { font-size: clamp(20px, 4vw, 36px); color: var(--neon-purple); text-shadow: 0 0 15px var(--neon-purple); margin-bottom: 30px; }
+
+        @keyframes neonPulse { 0%, 100% { text-shadow: 0 0 20px var(--neon-cyan), 0 0 40px rgba(0, 255, 255, 0.4); } 50% { text-shadow: 0 0 25px #3ff, 0 0 50px rgba(0, 255, 255, 0.6); } }
+
+        .btn-group { display: flex; gap: 15px; margin-bottom: 20px; }
+        .btn { padding: 12px 30px; font-size: clamp(14px, 3vw, 18px); font-weight: 700; letter-spacing: 2px; text-transform: uppercase; border: 2px solid var(--neon-pink); background-color: rgba(255, 0, 255, 0.1); color: var(--text-primary); border-radius: 50px; cursor: pointer; transition: all 0.3s ease; box-shadow: 0 0 15px rgba(255, 0, 255, 0.2); }
+        .btn:hover { background-color: var(--neon-pink); color: var(--bg-color); box-shadow: 0 0 30px var(--neon-pink); }
+        .btn.btn-store { border-color: var(--neon-orange); background-color: rgba(255, 140, 0, 0.1); box-shadow: 0 0 15px rgba(255, 140, 0, 0.2); color: var(--neon-orange); }
+        .btn.btn-store:hover { background-color: var(--neon-orange); color: var(--bg-color); box-shadow: 0 0 30px var(--neon-orange); }
+
+        /* Store UI */
+        #store-screen { display: none; }
+        .store-header { font-size: 32px; color: var(--neon-orange); text-shadow: 0 0 15px var(--neon-orange); margin-bottom: 20px; }
+        .skins-container { display: flex; gap: 15px; flex-wrap: wrap; justify-content: center; max-width: 80%; margin-bottom: 30px; }
+        .skin-card { background: rgba(255,255,255,0.05); border: 1px solid var(--ui-border); padding: 15px; border-radius: 10px; text-align: center; width: 140px; }
+        .skin-preview { width: 60px; height: 20px; margin: 0 auto 10px auto; display: flex; }
+        .sp-body { flex-grow: 1; height: 100%; border-radius: 5px 0 0 5px; }
+        .sp-head { width: 20px; height: 100%; border-radius: 0 5px 5px 0; }
+        .skin-card h3 { font-size: 14px; margin-bottom: 10px; }
+        .skin-btn { width: 100%; padding: 8px; font-size: 12px; font-weight: bold; border-radius: 5px; cursor: pointer; border: none; transition: 0.2s; }
+        .skin-btn.buy { background: var(--neon-orange); color: #000; }
+        .skin-btn.equip { background: var(--neon-cyan); color: #000; }
+        .skin-btn.equipped { background: #555; color: #aaa; cursor: default; }
+
+        /* Mobile Controls */
+        #mobile-controls { display: none; flex-shrink: 0; width: 100%; height: 160px; position: relative; }
+        .d-pad { position: relative; width: 160px; height: 160px; margin: 0 auto; }
+        .m-btn { position: absolute; width: 50px; height: 50px; background: rgba(255, 255, 255, 0.08); border: 1px solid var(--ui-border); border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 24px; opacity: 0.8; box-shadow: 0 0 10px rgba(0, 255, 255, 0.1); }
+        .m-btn:active { opacity: 1; transform: scale(1.1); background: rgba(0, 255, 255, 0.2); }
+        .m-btn.up { top: 0; left: 55px; } .m-btn.down { bottom: 0; left: 55px; } .m-btn.left { top: 55px; left: 0; } .m-btn.right { top: 55px; right: 0; }
+
+        @media (max-width: 768px) {
+            #mobile-controls { display: block; } #ui-panel { height: 60px; padding: 0 10px; }
+            .value { font-size: 20px; } .label { font-size: 9px; margin-bottom: 2px;}
+            .p-icon { width: 24px; height: 24px; font-size: 12px; }
+            .skins-container { max-width: 95%; gap: 10px; } .skin-card { width: 110px; padding: 10px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="app-container">
+        <div id="ui-panel">
+            <div class="ui-element">
+                <div class="label">Score</div>
+                <div id="current-score" class="value">0</div>
+            </div>
+            
+            <div id="powerups">
+                <div id="icon-mag" class="p-icon mag" title="Magnet">🧲</div>
+                <div id="icon-slow" class="p-icon slow" title="Slow Motion">⏱</div>
+                <div id="icon-dopp" class="p-icon dopp" title="Double Points">x2</div>
+                <div id="icon-shie" class="p-icon shie" title="Shield">🛡</div>
+            </div>
+            
+            <div class="ui-element" style="align-items: flex-end;">
+                <div class="label">Coins</div>
+                <div id="coin-display" class="value">0</div>
+            </div>
+        </div>
+
+        <div id="game-center">
+            <div id="canvas-wrapper">
+                <canvas id="gameCanvas" width="900" height="600"></canvas>
+
+                <div id="start-screen" class="overlay-screen">
+                    <h1>NEON</h1>
+                    <h2 id="final-score-display">SNAKE</h2>
+                    <div class="btn-group">
+                        <button class="btn" onclick="startGame()">START GAME</button>
+                        <button class="btn btn-store" onclick="openStore()">STORE</button>
+                    </div>
+                </div>
+
+                <div id="store-screen" class="overlay-screen">
+                    <h2 class="store-header">SKIN STORE</h2>
+                    <div class="skins-container" id="skins-container">
+                        </div>
+                    <button class="btn" onclick="closeStore()">BACK</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="mobile-controls">
+            <div class="d-pad">
+                <div class="m-btn up" onclick="handleMobileClick('up')">↑</div>
+                <div class="m-btn left" onclick="handleMobileClick('left')">←</div>
+                <div class="m-btn right" onclick="handleMobileClick('right')">→</div>
+                <div class="m-btn down" onclick="handleMobileClick('down')">↓</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreEl = document.getElementById('current-score');
+        const coinDisplay = document.getElementById('coin-display');
+        const startScreenEl = document.getElementById('start-screen');
+        const storeScreenEl = document.getElementById('store-screen');
+        const titleEl = startScreenEl.querySelector('h1');
+        const subTitleEl = document.getElementById('final-score-display');
+        const startBtn = startScreenEl.querySelector('.btn');
+
+        const gridSize = 20;
+        const canvasWidth = canvas.width;
+        const canvasHeight = canvas.height;
+
+        // --- SOUND SYSTEM ---
+        let audioCtx;
+        function initAudio() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playEatSound(type) {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            gainNode.gain.setValueAtTime(0.05, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.1);
+
+            if (type === 'normal') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(400, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(600, audioCtx.currentTime + 0.1);
+            } else if (type === 'special') { 
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.1);
+            }
+
+            osc.start(audioCtx.currentTime);
+            osc.stop(audioCtx.currentTime + 0.1);
+        }
+
+        // --- SKINS & STORE SYSTEM ---
+        let totalCoins = parseInt(localStorage.getItem('neonSnakeCoins')) || 0;
+        coinDisplay.innerText = totalCoins;
+
+        const skins = [
+            { id: 'default', name: 'Neon Classic', cost: 0, head: '#0ff', body: '#f0f' },
+            { id: 'inferno', name: 'Inferno', cost: 50, head: '#fffa00', body: '#ff4500' },
+            { id: 'matrix', name: 'The Matrix', cost: 100, head: '#0f0', body: '#006400' },
+            { id: 'phantom', name: 'Phantom', cost: 250, head: '#ffffff', body: '#aaaaaa' }
+        ];
+
+        let ownedSkins = JSON.parse(localStorage.getItem('neonSnakeOwnedSkins')) || ['default'];
+        let activeSkinId = localStorage.getItem('neonSnakeActiveSkin') || 'default';
+        let currentSkin = skins.find(s => s.id === activeSkinId);
+
+        function updateStoreUI() {
+            const container = document.getElementById('skins-container');
+            container.innerHTML = '';
+            skins.forEach(skin => {
+                const isOwned = ownedSkins.includes(skin.id);
+                const isEquipped = activeSkinId === skin.id;
+                
+                let btnHTML = isEquipped ? `<button class="skin-btn equipped">EQUIPPED</button>` 
+                    : isOwned ? `<button class="skin-btn equip" onclick="equipSkin('${skin.id}')">EQUIP</button>` 
+                    : `<button class="skin-btn buy" onclick="buySkin('${skin.id}', ${skin.cost})">BUY - ${skin.cost} ©</button>`;
+
+                container.innerHTML += `
+                    <div class="skin-card">
+                        <div class="skin-preview">
+                            <div class="sp-body" style="background: ${skin.body}; box-shadow: 0 0 10px ${skin.body}"></div>
+                            <div class="sp-head" style="background: ${skin.head}; box-shadow: 0 0 10px ${skin.head}"></div>
+                        </div>
+                        <h3>${skin.name}</h3>
+                        ${btnHTML}
+                    </div>`;
+            });
+        }
+
+        function buySkin(id, cost) {
+            if (totalCoins >= cost) {
+                totalCoins -= cost; ownedSkins.push(id);
+                localStorage.setItem('neonSnakeCoins', totalCoins);
+                localStorage.setItem('neonSnakeOwnedSkins', JSON.stringify(ownedSkins));
+                coinDisplay.innerText = totalCoins; equipSkin(id);
+            } else { alert("Not enough coins!"); }
+        }
+
+        function equipSkin(id) {
+            activeSkinId = id; currentSkin = skins.find(s => s.id === activeSkinId);
+            localStorage.setItem('neonSnakeActiveSkin', activeSkinId); updateStoreUI();
+        }
+
+        function openStore() { startScreenEl.style.display = 'none'; storeScreenEl.style.display = 'flex'; updateStoreUI(); }
+        function closeStore() { storeScreenEl.style.display = 'none'; startScreenEl.style.display = 'flex'; }
+
+        // --- GAME VARIABLES ---
+        const colors = { apple: '#ff0000', goldenApple: '#ff0', mag: '#ff00ff', slow: '#0ff', dopp: '#ff0', shie: '#0f0' };
+        const keyMap = { 'ArrowUp': 'up', 'w': 'up', 'ArrowDown': 'down', 's': 'down', 'ArrowLeft': 'left', 'a': 'left', 'ArrowRight': 'right', 'd': 'right' };
+
+        let snake = [];
+        let apples = []; // Now supports multiple fruits
+        let maxApples = 1; 
+
+        let direction = 'right';
+        let score = 0;
+        let gameLoop;
+        let frameCount = 0;
+        let isGameRunning = false;
+        
+        let baseSpeed = 8; 
+        let difficultyLevel = 0;
+
+        let comboCount = 0;
+        let comboMultiplier = 1;
+        let particles = [];
+        let applesSincePowerup = 0; 
+
+        const powerupTypes = ['mag', 'slow', 'dopp', 'shie'];
+        let activeEffects = { mag: false, slow: false, dopp: false, shie: false };
+        let activeTimers = { mag: null, slow: null, dopp: null };
+        let boardPowerup = { active: false, x: 0, y: 0, type: '', lifeTimer: 0 };
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x; this.y = y; this.color = color;
+                this.size = Math.random() * 3 + 1;
+                this.speedX = Math.random() * 5 - 2.5; this.speedY = Math.random() * 5 - 2.5;
+                this.life = Math.random() * 20 + 20;
+            }
+            update() { this.x += this.speedX; this.y += this.speedY; if (this.size > 0.2) this.size -= 0.1; this.life--; }
+            draw() { ctx.fillStyle = this.color; ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill(); }
+        }
+
+        function startGame() {
+            initAudio(); 
+            startScreenEl.style.display = 'none'; storeScreenEl.style.display = 'none';
+            isGameRunning = true;
+            score = 0; scoreEl.innerText = score; scoreEl.style.color = "var(--text-primary)";
+            direction = 'right'; comboCount = 0; comboMultiplier = 1; particles = []; applesSincePowerup = 0;
+            difficultyLevel = 0; baseSpeed = 8; maxApples = 1; 
+
+            powerupTypes.forEach(type => endPowerup(type)); boardPowerup.active = false;
+            snake = [{ x: 3 * gridSize, y: 3 * gridSize }, { x: 2 * gridSize, y: 3 * gridSize }, { x: 1 * gridSize, y: 3 * gridSize }];
+
+            apples = [];
+            spawnApples(); 
+            
+            cancelAnimationFrame(gameLoop); gameLoop = requestAnimationFrame(update); 
+        }
+
+        function gameOver() {
+            isGameRunning = false; titleEl.innerText = "GAME OVER"; subTitleEl.innerText = "SCORE: " + score;
+            startBtn.innerText = "PLAY AGAIN"; startScreenEl.style.display = 'flex'; 
+        }
+
+        function update() {
+            if (!isGameRunning) return;
+            frameCount++;
+            
+            if (activeEffects.mag && frameCount % 2 === 0) handleMagnetEffect();
+
+            let currentSpeedLimit = activeEffects.slow ? baseSpeed * 1.8 : baseSpeed;
+
+            if (frameCount >= currentSpeedLimit) {
+                frameCount = 0; moveSnake(); checkCollision(); handleBoardPowerup(); draw();
+            } else { drawOnlyParticles(); }
+            requestAnimationFrame(update); 
+        }
+
+        function handleMagnetEffect() {
+            const head = snake[0];
+            for (let apple of apples) {
+                const dist = Math.abs(head.x - apple.x) + Math.abs(head.y - apple.y);
+                if (dist <= gridSize * 6) {
+                    let nextX = apple.x; let nextY = apple.y;
+
+                    if (apple.x < head.x) nextX += gridSize; else if (apple.x > head.x) nextX -= gridSize;
+                    if (apple.y < head.y) nextY += gridSize; else if (apple.y > head.y) nextY -= gridSize;
+
+                    // BUG FIX: Ensure the magnet does NOT pull the apple directly into the snake's body
+                    let occupied = false;
+                    for (let segment of snake) { if (segment.x === nextX && segment.y === nextY) { occupied = true; break; } }
+                    
+                    if (!occupied) { apple.x = nextX; apple.y = nextY; }
+                }
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+            drawApples(); if (boardPowerup.active) drawPowerup(); drawSnake(); updateAndDrawParticles();
+        }
+
+        function drawOnlyParticles() { draw(); } 
+
+        function drawSnake() {
+            for (let i = snake.length - 1; i >= 1; i--) {
+                ctx.fillStyle = activeEffects.shie ? colors.shie : currentSkin.body;
+                ctx.shadowBlur = 10; ctx.shadowColor = activeEffects.shie ? colors.shie : currentSkin.body;
+                ctx.fillRect(snake[i].x + 1, snake[i].y + 1, gridSize - 2, gridSize - 2); ctx.shadowBlur = 0;
+            }
+            
+            ctx.fillStyle = currentSkin.head; ctx.shadowBlur = 15; ctx.shadowColor = currentSkin.head;
+            const head = snake[0]; ctx.fillRect(head.x, head.y, gridSize, gridSize); ctx.shadowBlur = 0;
+
+            ctx.fillStyle = 'white'; ctx.beginPath();
+            let eyeX = head.x + 10, eyeY = head.y + 10;
+            if (direction === 'left') { eyeX = head.x + 6; eyeY = head.y + 7; }
+            if (direction === 'right') { eyeX = head.x + 14; eyeY = head.y + 7; }
+            if (direction === 'up') { eyeX = head.x + 7; eyeY = head.y + 6; }
+            if (direction === 'down') { eyeX = head.x + 13; eyeY = head.y + 14; }
+            ctx.arc(eyeX, eyeY, 2.5, 0, Math.PI * 2); ctx.fill();
+        }
+
+        function drawApples() {
+            for (let apple of apples) {
+                const color = apple.isGolden ? colors.goldenApple : colors.apple;
+                ctx.fillStyle = color; ctx.shadowBlur = apple.isGolden ? 20 : 15; ctx.shadowColor = color;
+                ctx.beginPath(); ctx.arc(apple.x + gridSize/2, apple.y + gridSize/2, gridSize/2 - 3, 0, Math.PI * 2);
+                ctx.fill(); ctx.shadowBlur = 0;
+            }
+        }
+
+        function drawPowerup() {
+            const color = colors[boardPowerup.type]; ctx.fillStyle = color; ctx.shadowBlur = 20; ctx.shadowColor = color;
+            const pulse = (Math.sin(Date.now() / 150) + 1) * 2;
+            ctx.beginPath(); ctx.arc(boardPowerup.x + gridSize/2, boardPowerup.y + gridSize/2, (gridSize/2 - 4) + pulse, 0, Math.PI * 2);
+            ctx.fill(); ctx.shadowBlur = 0;
+            ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(boardPowerup.x + gridSize/2, boardPowerup.y + gridSize/2, 2, 0, Math.PI * 2); ctx.fill();
+        }
+
+        function getRandomEmptySpot() {
+            let newX, newY, occupied;
+            do {
+                occupied = false;
+                newX = Math.floor(Math.random() * (canvasWidth / gridSize)) * gridSize;
+                newY = Math.floor(Math.random() * (canvasHeight / gridSize)) * gridSize;
+                
+                // Ensure it doesn't spawn on snake or existing apples
+                for (let i = 0; i < snake.length; i++) { if (snake[i].x === newX && snake[i].y === newY) { occupied = true; break; } }
+                for (let i = 0; i < apples.length; i++) { if (apples[i].x === newX && apples[i].y === newY) { occupied = true; break; } }
+            } while (occupied);
+            return {x: newX, y: newY};
+        }
+
+        function spawnApples() {
+            while (apples.length < maxApples) {
+                const spot = getRandomEmptySpot();
+                apples.push({ x: spot.x, y: spot.y, isGolden: Math.random() < 0.1 });
+            }
+        }
+
+        function spawnPowerup() {
+            if (boardPowerup.active) return;
+            const spot = getRandomEmptySpot();
+            boardPowerup.x = spot.x; boardPowerup.y = spot.y;
+            boardPowerup.type = powerupTypes[Math.floor(Math.random() * powerupTypes.length)];
+            boardPowerup.lifeTimer = 500; boardPowerup.active = true;
+        }
+
+        function handleBoardPowerup() {
+            if (!boardPowerup.active) return;
+            boardPowerup.lifeTimer--; if (boardPowerup.lifeTimer <= 0) boardPowerup.active = false;
+        }
+
+        function moveSnake() {
+            const head = { x: snake[0].x, y: snake[0].y };
+            
+            if (direction === 'left') head.x -= gridSize; else if (direction === 'right') head.x += gridSize;
+            if (direction === 'up') head.y -= gridSize; else if (direction === 'down') head.y += gridSize;
+            snake.unshift(head); 
+            
+            // Check collision with ANY apple
+            let ateAppleIndex = -1;
+            for (let i = 0; i < apples.length; i++) {
+                if (head.x === apples[i].x && head.y === apples[i].y) { ateAppleIndex = i; break; }
+            }
+
+            if (ateAppleIndex !== -1) {
+                collectFood(ateAppleIndex);
+            } else if (boardPowerup.active && head.x === boardPowerup.x && head.y === boardPowerup.y) {
+                collectPowerup(); snake.pop(); 
+            } else {
+                snake.pop(); 
+            }
+        }
+
+        function collectFood(index) {
+            let apple = apples[index];
+            playEatSound(apple.isGolden ? 'special' : 'normal');
+
+            let points = apple.isGolden ? 50 : 10;
+            if (activeEffects.dopp) points *= 2;
+            score += points * comboMultiplier; scoreEl.innerText = score;
+            
+            let coinsEarned = apple.isGolden ? 5 : 1;
+            totalCoins += coinsEarned; coinDisplay.innerText = totalCoins;
+            localStorage.setItem('neonSnakeCoins', totalCoins);
+            
+            comboCount++; if (comboCount % 5 === 0 && comboMultiplier < 4) comboMultiplier += 0.5;
+
+            // Increase difficulty/speed
+            let newDifficulty = Math.floor(score / 100);
+            if (newDifficulty > difficultyLevel && baseSpeed > 3.5) {
+                difficultyLevel = newDifficulty;
+                baseSpeed -= 0.5; 
+            }
+
+            // Increase max apples as speed increases (caps at 5)
+            maxApples = Math.min(5, 1 + difficultyLevel);
+
+            const particleColor = apple.isGolden ? colors.goldenApple : colors.apple;
+            for (let i = 0; i < 20; i++) particles.push(new Particle(apple.x + gridSize / 2, apple.y + gridSize / 2, particleColor));
+            
+            // Remove eaten apple and spawn new ones to fill the quota
+            apples.splice(index, 1);
+            spawnApples(); 
+            
+            applesSincePowerup++;
+            if (!boardPowerup.active && (Math.random() < 0.25 || applesSincePowerup > 5)) {
+                spawnPowerup(); applesSincePowerup = 0;
+            }
+        }
+
+        function collectPowerup() {
+            playEatSound('special'); 
+            const type = boardPowerup.type; boardPowerup.active = false;
+            for (let i = 0; i < 20; i++) particles.push(new Particle(boardPowerup.x + gridSize / 2, boardPowerup.y + gridSize / 2, colors[type]));
+
+            activeEffects[type] = true; document.getElementById(`icon-${type}`).classList.add('active');
+            if (type === 'dopp') scoreEl.style.color = "var(--neon-yellow)";
+
+            if (type !== 'shie') {
+                if (activeTimers[type]) clearTimeout(activeTimers[type]);
+                activeTimers[type] = setTimeout(() => endPowerup(type), 10000);
+            }
+        }
+
+        function endPowerup(type) {
+            activeEffects[type] = false; document.getElementById(`icon-${type}`).classList.remove('active');
+            if (type === 'dopp') scoreEl.style.color = "var(--text-primary)";
+        }
+
+        function checkCollision() {
+            const head = snake[0];
+            let hit = false; let hitType = null;
+            
+            if (head.x < 0 || head.x >= canvasWidth || head.y < 0 || head.y >= canvasHeight) { hit = true; hitType = 'wall'; }
+            if (!hit) { for (let i = 1; i < snake.length; i++) { if (head.x === snake[i].x && head.y === snake[i].y) { hit = true; hitType = 'body'; break; } } }
+
+            if (hit) {
+                if (activeEffects.shie) {
+                    endPowerup('shie');
+                    if (hitType === 'wall') {
+                        if (head.x < 0) snake[0].x = canvasWidth - gridSize;
+                        if (head.x >= canvasWidth) snake[0].x = 0;
+                        if (head.y < 0) snake[0].y = canvasHeight - gridSize;
+                        if (head.y >= canvasHeight) snake[0].y = 0;
+                    } 
+                } else { gameOver(); }
+            }
+        }
+
+        function updateAndDrawParticles() { particles = particles.filter(p => p.life > 0); for (let p of particles) { p.update(); p.draw(); } }
+
+        // --- CONTROLS ---
+        document.addEventListener('keydown', (e) => {
+            const newDir = keyMap[e.key];
+            if (newDir) { if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].indexOf(e.code) > -1) e.preventDefault(); handleMoveInput(newDir); }
+        });
+
+        function handleMobileClick(newDir) { handleMoveInput(newDir); }
+
+        function handleMoveInput(newDir) {
+            if (!isGameRunning || !newDir) return;
+            if ((newDir === 'up' && direction !== 'down') || (newDir === 'down' && direction !== 'up') ||
+                (newDir === 'left' && direction !== 'right') || (newDir === 'right' && direction !== 'left')) { direction = newDir; }
+        }
+
+        let touchstartX = 0; let touchstartY = 0; let touchendX = 0; let touchendY = 0;
+        canvas.addEventListener('touchstart', (e) => { touchstartX = e.changedTouches[0].screenX; touchstartY = e.changedTouches[0].screenY; }, {passive: true});
+        canvas.addEventListener('touchend', (e) => { touchendX = e.changedTouches[0].screenX; touchendY = e.changedTouches[0].screenY; handleSwipeInput(); }, {passive: true});
+
+        function handleSwipeInput() {
+            if (!isGameRunning) return;
+            const xDiff = touchendX - touchstartX; const yDiff = touchendY - touchstartY;
+            if (Math.abs(xDiff) < 30 && Math.abs(yDiff) < 30) return; 
+            let swipeDir;
+            if (Math.abs(xDiff) > Math.abs(yDiff)) { swipeDir = xDiff > 0 ? 'right' : 'left'; } else { swipeDir = yDiff > 0 ? 'down' : 'up'; }
+            handleMoveInput(swipeDir);
+        }
+    </script>
+</body>
+</html>
